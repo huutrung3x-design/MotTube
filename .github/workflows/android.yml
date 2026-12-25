@@ -1,0 +1,88 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, 'mottube-**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_ARGS: >-
+    --no-daemon --no-configuration-cache --max-workers=4
+    -Dorg.gradle.jvmargs="-Xmx7g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Build debug APK
+        run: |
+          eval "gradle_args=($GRADLE_ARGS)"
+          ./gradlew :androidApp:assembleStandardDebug "${gradle_args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MotTube-debug
+          path: androidApp/build/outputs/apk/standard/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      HAS_SIGNING_KEY: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.KEYSTORE_PASSWORD != '' && secrets.KEY_ALIAS != '' && secrets.KEY_PASSWORD != '' }}
+    steps:
+      - name: Check signing secrets
+        run: |
+          if [ "$HAS_SIGNING_KEY" != "true" ]; then
+            echo "::notice::Release APK skipped: add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD secrets to build it."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: env.HAS_SIGNING_KEY == 'true'
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: env.HAS_SIGNING_KEY == 'true'
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Build signed release APK
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$KEYSTORE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          eval "gradle_args=($GRADLE_ARGS)"
+          ./gradlew :androidApp:assembleFossRelease "${gradle_args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: env.HAS_SIGNING_KEY == 'true'
+        with:
+          name: MotTube-release
+          path: androidApp/build/outputs/apk/foss/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
