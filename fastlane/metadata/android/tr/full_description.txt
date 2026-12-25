@@ -1,23 +1,16 @@
-YouTube Music Material 3 İstemcisi (Android için)
-
-Özellikler:
-
-- YouTube Music'ten her türlü şarkı veya video çalma
-- Arka planda çalma
-- Kişiselleştirilmiş hızlı öneriler
-- Kütüphane yönetimi
-- Çevrimdışı çalma için şarkıları indirip önbelleğe alma
-- Şarkılar, albümler, sanatçılar, videolar ve çalma listeleri arama
-- Canlı şarkı sözleri
-- YouTube Music hesabı ile giriş desteği
-- Hesabınızla şarkı, sanatçı, albüm ve çalma listelerinin senkronizasyonu
-- Sessizlik atlama
-- Çalma listelerini içe aktarma
-- Ses normalizasyonu
-- Tempo/ton ayarı
-- Yerel çalma listesi yönetimi
-- Çalma listesinde veya sırada şarkıları yeniden düzenleme
-- Açık - Koyu - Siyah - Dinamik tema
-- Uyku zamanlayıcı
-- Material 3
-- vb.
+- YouTube Music'teki şarkıları anında çalmaya başlayın ve kesintisiz dinleyin
+- YouTube Music'te oturum açın veya uygulamayı oturum açmadan kullanın
+- Material 3 Expressive tasarımı
+- Discord Rich Presence desteği ve dinlediğiniz şarkıların Last.fm ile ListenBrainz'e otomatik olarak kaydedilmesi
+- Reklam yok
+- Çevrimiçi olarak başkalarıyla aynı anda müzik dinleyin
+- Müziği Google Cast ve F-Cast cihazlarına, SONOS hoparlörlere veya DLNA üzerinden aktarın
+- En az 30 başka istemciden ve 6 farklı hizmetten yedekleri ve çalma listelerini içe aktarın
+- Shazam ile şarkıları tanıyın
+- Uygulamanın kendi hizmetiyle şarkı sözlerini hızla bulun, çevirilerini ve Latin harfleriyle yazılışlarını görün
+- 15'ten fazla dile çevrilmiş arayüz
+- Video oynatın
+- İçerikleri filtrelemek için çok sayıda seçenek
+- Apple Music, Spotify ve YouTube Music'ten Canvas videoları
+- Oynatıcı, küçük resim, mini oynatıcı ve arka plan için farklı görünümler arasından seçim yapın
+- ... ve çok daha fazlası!

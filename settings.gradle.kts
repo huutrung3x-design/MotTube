@@ -1,43 +1,59 @@
 @file:Suppress("UnstableApiUsage")
 
+val useLocalInnerTubeX = providers.gradleProperty("useLocalInnerTubeX").isPresent
+val useMavenLocalInnerTubeX = providers.gradleProperty("useMavenLocalInnerTubeX").isPresent
+if (useLocalInnerTubeX && useMavenLocalInnerTubeX) {
+    error("-PuseLocalInnerTubeX and -PuseMavenLocalInnerTubeX are mutually exclusive")
+}
+
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+plugins {
+    id("com.gradle.develocity") version "4.6.1"
+}
+
+develocity {
+    buildScan {
+        termsOfUseUrl = "https://gradle.com/terms-of-service"
+        termsOfUseAgree = "yes"
+        val isFossBuild = gradle.startParameter.taskNames.any { it.contains("foss", ignoreCase = true) }
+        publishing.onlyIf { System.getenv("CI") != null && !isFossBuild }
+    }
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
 
     repositories {
+        if (useMavenLocalInnerTubeX) mavenLocal()
         google()
         mavenCentral()
-        maven { setUrl("https://jitpack.io") }
-        maven { setUrl("https://maven.aliyun.com/repository/public") }
+        maven {
+            setUrl("https://jitpack.io")
+            content {
+                includeGroup("com.github.nyxiereal.glyphmind")
+                includeGroup("com.github.MetrolistGroup.innertubex")
+                includeGroup("com.github.MetrolistGroup.quackjs")
+            }
+        }
     }
 }
 
-// F-Droid doesn't support foojay-resolver plugin
-// plugins {
-//     id("org.gradle.toolchains.foojay-resolver-convention") version("1.0.0")
-// }
-
-rootProject.name = "MotTube"
-include(":app")
-include(":innertube")
-include(":kugou")
-include(":lrclib")
-include(":kizzy")
-include(":lastfm")
-include(":betterlyrics")
-include(":simpmusic")
-
-// Use a local copy of NewPipe Extractor by uncommenting the lines below.
-// We assume, that Metrolist and NewPipe Extractor have the same parent directory.
-// If this is not the case, please change the path in includeBuild().
-//
-// For this to work you also need to change the implementation in innertube/build.gradle.kts
-// to one which does not specify a version.
-// From:
-//      implementation(libs.newpipe.extractor)
-// To:
-//      implementation("com.github.teamnewpipe:NewPipeExtractor")
-//includeBuild("../NewPipeExtractor") {
-//    dependencySubstitution {
-//        substitute(module("com.github.teamnewpipe:NewPipeExtractor")).using(project(":extractor"))
-//    }
-//}
+rootProject.name = "Metrolist"
+if (useLocalInnerTubeX) {
+    includeBuild("../innertubex") {
+        dependencySubstitution {
+            substitute(module("com.github.MetrolistGroup.innertubex:innertubex")).using(project(":"))
+        }
+    }
+}
+include(":shared")
+include(":listenTogetherProto")
+include(":opusDecoder")
+include(":androidApp")
+include(":desktopApp")
