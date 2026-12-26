@@ -2,7 +2,7 @@
 
 App Android dùng cá nhân để nghe nhạc và xem video YouTube: không quảng cáo, phát nền, đăng nhập tài khoản và dùng playlist của tài khoản.
 
-MotTube là bản đổi tên của [Metrolist](https://github.com/MetrolistGroup/Metrolist) 14.2.0, theo giấy phép [GPL-3.0](LICENSE). Phần xem video, phát nhạc và đăng nhập là của nhóm Metrolist. Tài liệu kỹ thuật gốc nằm trong [docs](docs/README.md).
+MotTube là bản đổi tên của [Metrolist](https://github.com/MetrolistGroup/Metrolist) 14.2.1, theo giấy phép [GPL-3.0](LICENSE). Phần xem video, phát nhạc và đăng nhập là của nhóm Metrolist. Tài liệu kỹ thuật gốc nằm trong [docs](docs/README.md).
 
 ## Khác bản gốc
 

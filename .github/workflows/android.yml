@@ -26,11 +26,7 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: gradle
+      - uses: ./.github/actions/setup-jdk
       - name: Build debug APK
         run: |
           eval "gradle_args=($GRADLE_ARGS)"
@@ -58,12 +54,8 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: ./.github/actions/setup-jdk
         if: env.HAS_SIGNING_KEY == 'true'
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: gradle
       - name: Build signed release APK
         if: env.HAS_SIGNING_KEY == 'true'
         env:
