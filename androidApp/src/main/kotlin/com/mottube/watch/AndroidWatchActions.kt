@@ -53,6 +53,8 @@ class AndroidWatchActions(
 
     override fun share(video: WatchVideo) = context.shareText("https://www.youtube.com/watch?v=${video.id}")
 
+    override fun saveToDevice(video: WatchVideo) = VideoSaver.save(context, video.toSongItem())
+
     override fun openChannel(id: String) {
         onLeavePlayer()
         navigator.navigate(Screen.WatchChannel(id))

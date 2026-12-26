@@ -2705,4 +2705,9 @@
     <string name="watch_hours_ago">%1$s giờ trước</string>
     <string name="watch_days_ago">%1$s ngày trước</string>
     <string name="watch_weeks_ago">%1$s tuần trước</string>
+    <string name="save_video_to_device">Lưu video vào máy</string>
+    <string name="video_save_started">Đang lưu video vào máy…</string>
+    <string name="video_save_done">Đã lưu video vào Movies/MotTube</string>
+    <string name="video_save_failed">Không lưu được video này</string>
+    <string name="video_save_unsupported">Cần Android 10 trở lên để lưu video</string>
 </resources>

@@ -6244,4 +6244,9 @@
     <string name="watch_days_ago">%1$s d ago</string>
     <!-- Translators: %1$s is a number. -->
     <string name="watch_weeks_ago">%1$s wk ago</string>
+    <string name="save_video_to_device">Save video to phone</string>
+    <string name="video_save_started">Saving video to phone…</string>
+    <string name="video_save_done">Video saved to Movies/MotTube</string>
+    <string name="video_save_failed">Could not save this video</string>
+    <string name="video_save_unsupported">Saving videos needs Android 10 or newer</string>
 </resources>

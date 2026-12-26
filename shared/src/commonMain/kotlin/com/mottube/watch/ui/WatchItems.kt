@@ -37,6 +37,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.menu_add_to_queue
 import com.metrolist.shared.generated.resources.menu_play_next
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.save_video_to_device
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.watch_days_ago
 import com.metrolist.shared.generated.resources.watch_go_to_channel
@@ -75,6 +76,8 @@ interface WatchActions {
     fun addToQueue(video: WatchVideo)
 
     fun share(video: WatchVideo)
+
+    fun saveToDevice(video: WatchVideo)
 
     fun openChannel(id: String)
 
@@ -230,6 +233,9 @@ private fun VideoMenu(
             }
             video.channelId?.let { id -> MenuItem(stringResource(Res.string.watch_go_to_channel)) { actions.openChannel(id) } }
             MenuItem(stringResource(Res.string.share)) { actions.share(video) }
+            if (!video.membersOnly && !video.isLive) {
+                MenuItem(stringResource(Res.string.save_video_to_device)) { actions.saveToDevice(video) }
+            }
             if (onRemove != null) MenuItem(stringResource(Res.string.watch_remove_from_continue), onRemove)
         }
     }

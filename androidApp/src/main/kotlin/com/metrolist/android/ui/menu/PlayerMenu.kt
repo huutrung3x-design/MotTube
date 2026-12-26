@@ -7,6 +7,11 @@
 
 package com.metrolist.android.ui.menu
 
+import com.metrolist.shared.model.isLive
+import com.metrolist.shared.model.isVideoSong
+import com.mottube.watch.playback.isWatchVideo
+import com.mottube.watch.VideoSaver
+import com.metrolist.shared.generated.resources.save_video_to_device
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -336,6 +341,23 @@ fun PlayerMenu(
 
                             if (extraActions.isNotEmpty()) {
                                 item { PlayerMenuActionGroup(actions = extraActions) }
+                            }
+
+                            currentSong?.toSongItem()?.takeIf { (it.isWatchVideo || it.isVideoSong) && !it.isLive && !it.isLocal }?.let { video ->
+                                item {
+                                    PlayerMenuActionGroup(
+                                        actions =
+                                            listOf(
+                                                PlayerMenuAction(
+                                                    MetrolistIcons.Outlined.Download,
+                                                    stringResource(Res.string.save_video_to_device),
+                                                ) {
+                                                    VideoSaver.save(context, video)
+                                                    onDismiss()
+                                                },
+                                            ),
+                                    )
+                                }
                             }
 
                             item {

@@ -1,5 +1,10 @@
 package com.metrolist.android.ui.menu
 
+import com.metrolist.shared.model.isLive
+import com.metrolist.shared.model.isVideoSong
+import com.mottube.watch.playback.isWatchVideo
+import com.mottube.watch.VideoSaver
+import com.metrolist.shared.generated.resources.save_video_to_device
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -94,6 +99,7 @@ fun SongMenu(
     val database: MusicDatabase = koinInject()
     val playerConnection: PlayerConnection = koinInject()
     val downloadAction = rememberMediaDownloadAction(song, onDismiss, onDownload)
+    val saveVideoText = stringResource(Res.string.save_video_to_device)
     val speedDialToggle = rememberSpeedDialToggle(song)
     val addToPlaylist = LocalPlaylistAdder.current
     val listenTogetherManager = LocalListenTogetherManager.current
@@ -206,7 +212,13 @@ fun SongMenu(
                             onDismiss()
                         }
                     },
-                ) + additionalActions,
+                ) +
+                    listOfNotNull(
+                        PlayerMenuAction(MetrolistIcons.Outlined.Download, saveVideoText) {
+                            VideoSaver.save(context, song)
+                            onDismiss()
+                        }.takeIf { (song.isWatchVideo || song.isVideoSong) && !song.isLive && !song.isLocal },
+                    ) + additionalActions,
         )
     if (showDetails) {
         SongDetailsSheet(song = song, onDismiss = onDismiss)
