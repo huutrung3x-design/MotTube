@@ -6,6 +6,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.containsNormalized
 import com.metrolist.shared.utils.normalizeForSearch
+import com.mottube.watch.playback.mayUseSongInstead
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -521,6 +522,7 @@ val SongItem.canSwitchToMusicVideo: Boolean
 val SongItem.canSwitchToAudioTrack: Boolean
     get() =
         isVideoSong &&
+            mayUseSongInstead(this) &&
             !isLive &&
             !isLocal &&
             !id.startsWith("local_") &&

@@ -438,6 +438,9 @@ class Settings(
     var appLayout by preference(AppLayout.EXPRESS)
     var showMiniplayer by preference(false)
     var videoViewerVisible by preference(VideoViewerVisibleKey, false)
+    var homeShowsWatch by preference("mottubeHomeShowsWatch", true)
+    var watchPictureVisible by preference("mottubeWatchPicture", true)
+    var watchUsesAccount by preference("mottubeWatchAccount", false)
     var playVideosInMiniPlayer by preference(PlayVideosInMiniPlayerKey, false)
     var showMiniPlayerPlaylistButton by preference(ShowMiniPlayerPlaylistButtonKey, true)
     var showMiniPlayerLikeButton by preference(ShowMiniPlayerLikeButtonKey, true)
@@ -581,7 +584,7 @@ class Settings(
     var pauseOnMute by preference(PauseOnMuteKey, false)
     var replaceSystemPreviousWithLike by preference(ReplaceSystemPreviousWithLikeKey, false)
     var resumeOnBluetoothConnect by preference(ResumeOnBluetoothConnectKey, false)
-    var stopMusicOnTaskClear by preference(true)
+    var stopMusicOnTaskClear by preference(false)
     var githubNTransformConfigUrl by preference(
         GitHubNTransformConfigUrlKey,
         DEFAULT_FARADAY_PLAYER_CONFIG_URL,

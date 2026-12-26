@@ -7,6 +7,8 @@ import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_LIVE
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
+import com.mottube.watch.playback.WATCH_LIVE_TYPE
+import com.mottube.watch.playback.isWatchVideo
 import kotlin.time.Instant
 
 data class PlaybackResource(
@@ -97,7 +99,7 @@ data class PlaybackResource(
 /** Keeps the queue's live state in step with the resolved stream; a recording gets its finite duration back. */
 fun SongItem.matchingLiveState(resource: PlaybackResource): SongItem =
     when {
-        resource.isLive && !isLive -> copy(musicVideoType = MUSIC_VIDEO_TYPE_LIVE, duration = null)
+        resource.isLive && !isLive -> copy(musicVideoType = if (isWatchVideo) WATCH_LIVE_TYPE else MUSIC_VIDEO_TYPE_LIVE, duration = null)
         !resource.isLive && isLive && (resource.durationSeconds ?: 0L) > 0L -> copy(duration = resource.durationSeconds)
         else -> this
     }

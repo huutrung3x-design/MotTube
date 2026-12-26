@@ -12,6 +12,7 @@ import com.metrolist.shared.model.isNonMusicalVideo
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isPodcastBrowseId
 import com.metrolist.shared.model.isVideoSong
+import com.mottube.watch.playback.countsAsMusic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -299,11 +300,11 @@ data class SongBlockSnapshot internal constructor(
             song.canonicalArtists.orEmpty().any { it.isBlockedBy(artistIds, artistNames) } ||
             (!explicitOnly && hideExplicit && song.isExplicit) ||
             (explicitOnly && !song.isExplicit) ||
-            (hideVideoSongs && song.isVideoSong) ||
-            (hideNonMusicalVideos && song.isNonMusicalVideo) ||
+            (hideVideoSongs && song.isVideoSong && countsAsMusic(song)) ||
+            (hideNonMusicalVideos && song.isNonMusicalVideo && countsAsMusic(song)) ||
             (hidePodcasts && song.isPodcast) ||
             (
-                hideShortSongs &&
+                hideShortSongs && countsAsMusic(song) &&
                     song.duration?.let { duration ->
                         duration > 0L && duration < minimumSongDurationSeconds
                     } == true
