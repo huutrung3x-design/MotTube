@@ -35,6 +35,8 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import com.mottube.watch.playback.WatchRelatedQueue
+import com.mottube.watch.playback.isWatchVideo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +68,7 @@ internal class AndroidQueueCoordinator(
     private val onVideoSelected: (SongItem) -> Unit = {},
     private val castState: () -> CastState = { CastState() },
     private val onRemotePlay: () -> Unit = {},
+    private val watchQueue: WatchRelatedQueue? = null,
 ) {
     companion object {
         private const val TAG = "MusicService"
@@ -735,7 +738,7 @@ internal class AndroidQueueCoordinator(
                                             if (continuation == null) {
                                                 startCurrentRadioPage(seedSongId)
                                             } else {
-                                                GlobalYouTubeRepository.instance.continueRadioQueue(continuation)
+                                                continueRadioPage(continuation)
                                             }
                                         }
                                     }
@@ -801,7 +804,20 @@ internal class AndroidQueueCoordinator(
         if (radioQueueExplicitFeed) {
             GlobalYouTubeRepository.instance.startRadioQueue(seedSongId, playlistId = radioQueuePlaylistId, params = radioQueueParams)
         } else {
-            GlobalYouTubeRepository.instance.startRadioQueue(seedSongId)
+            startRadioPage(seedSongId)
+        }
+
+    /** Plain videos continue with their related videos, everything else with its radio. */
+    private suspend fun startRadioPage(seedSongId: String): RadioQueuePage {
+        val seedIsVideo = player.songQueue.value.any { it.id == seedSongId && it.isWatchVideo }
+        return watchQueue?.takeIf { seedIsVideo }?.start(seedSongId) ?: GlobalYouTubeRepository.instance.startRadioQueue(seedSongId)
+    }
+
+    private suspend fun continueRadioPage(continuation: String): RadioQueuePage =
+        if (watchQueue != null && WatchRelatedQueue.owns(continuation)) {
+            watchQueue.more(continuation)
+        } else {
+            GlobalYouTubeRepository.instance.continueRadioQueue(continuation)
         }
 
     private fun currentModeContinuation(): String? =
@@ -833,7 +849,7 @@ internal class AndroidQueueCoordinator(
             isCurrent = isCurrent,
             loadMore = { token ->
                 withQueueLoading {
-                    withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.continueRadioQueue(token) }
+                    withContext(Dispatchers.IO) { continueRadioPage(token) }
                 }
             },
         )
@@ -1167,9 +1183,9 @@ internal class AndroidQueueCoordinator(
                     withQueueLoading {
                         withContext(Dispatchers.IO) {
                             if (continuation != null) {
-                                GlobalYouTubeRepository.instance.continueRadioQueue(continuation)
+                                continueRadioPage(continuation)
                             } else {
-                                GlobalYouTubeRepository.instance.startRadioQueue(seedId)
+                                startRadioPage(seedId)
                             }
                         }
                     }
@@ -1212,7 +1228,7 @@ internal class AndroidQueueCoordinator(
                     try {
                         withQueueLoading {
                             withContext(Dispatchers.IO) {
-                                GlobalYouTubeRepository.instance.continueRadioQueue(token)
+                                continueRadioPage(token)
                             }
                         }
                     } catch (e: CancellationException) {
@@ -1415,9 +1431,9 @@ internal class AndroidQueueCoordinator(
                     ?: withQueueLoading {
                         withContext(Dispatchers.IO) {
                             if (nextContinuation == null) {
-                                GlobalYouTubeRepository.instance.startRadioQueue(seedId)
+                                startRadioPage(seedId)
                             } else {
-                                GlobalYouTubeRepository.instance.continueRadioQueue(nextContinuation)
+                                continueRadioPage(nextContinuation)
                             }
                         }
                     }

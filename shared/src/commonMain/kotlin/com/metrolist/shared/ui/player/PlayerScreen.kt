@@ -182,6 +182,7 @@ import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.collapse
+import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.menu_seek_backward
@@ -287,6 +288,7 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import com.mottube.watch.ui.LocalPlayerShowsWatchVideo
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -1238,6 +1240,10 @@ fun PlayerScreen(
 
     var showPlayerMenu by remember { mutableStateOf(false) }
     var showSongDetails by remember { mutableStateOf(false) }
+    val showsWatchVideo = LocalPlayerShowsWatchVideo.current
+    val onLyricsVisibleChangeRequest: (Boolean) -> Unit = { visible ->
+        if (visible && showsWatchVideo) showSongDetails = true else viewModel.setLyricsVisible(visible)
+    }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
     var showLyricsOffsetEditor by rememberSaveable(currentSong?.id) { mutableStateOf(false) }
@@ -2163,7 +2169,7 @@ fun PlayerScreen(
                                     onShowSleepTimer = { showSleepTimerDialog = true },
                                     onOpenQueue = ::openQueueSheet,
                                     onShowPlayerMenu = { showPlayerMenu = true },
-                                    onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                                    onIsLyricsVisibleChange = onLyricsVisibleChangeRequest,
                                     onShareSong = { shareDisplayedSong() },
                                     onAltShareSong = copyDisplayedSongLink,
                                     onToggleLike = toggleDisplayedLike,
@@ -2214,7 +2220,7 @@ fun PlayerScreen(
                                     onShowLyricsMenu = { showLyricsMenu = true },
                                     onOpenQueue = ::openQueueSheet,
                                     onShowPlayerMenu = { showPlayerMenu = true },
-                                    onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                                    onIsLyricsVisibleChange = onLyricsVisibleChangeRequest,
                                     onShareSong = { shareDisplayedSong() },
                                     onAltShareSong = copyDisplayedSongLink,
                                     onToggleLike = toggleDisplayedLike,
@@ -3408,14 +3414,14 @@ fun PlayerScreen(
                                                     } else {
                                                         null
                                                     },
-                                                lyricsText = stringResource(Res.string.lyrics),
+                                                lyricsText = stringResource(if (showsWatchVideo) Res.string.details else Res.string.lyrics),
                                                 onQueueClick = {
                                                     hapticManager.perform(HapticEvent.PRESS)
                                                     openQueueSheet()
                                                 },
                                                 onLyricsClick = {
                                                     hapticManager.toggle(!uiState.isLyricsVisible)
-                                                    viewModel.setLyricsVisible(!uiState.isLyricsVisible)
+                                                    onLyricsVisibleChangeRequest(!uiState.isLyricsVisible)
                                                 },
                                                 iconColor = playerAccentContentColor(),
                                                 labelColor = playerControlContentColor(),
@@ -3433,7 +3439,7 @@ fun PlayerScreen(
                                                 onOpenQueue = ::openQueueSheet,
                                                 onShowPlayerMenu = { showPlayerMenu = true },
                                                 isLyricsVisible = uiState.isLyricsVisible,
-                                                onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                                                onIsLyricsVisibleChange = onLyricsVisibleChangeRequest,
                                                 isListenTogetherGuest = isListenTogetherGuest,
                                                 onCastClick =
                                                     if (playerActionsAtBottom &&

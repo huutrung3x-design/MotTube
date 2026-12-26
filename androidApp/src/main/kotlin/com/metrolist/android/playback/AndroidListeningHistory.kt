@@ -7,6 +7,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.ListeningHistoryClock
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
+import com.mottube.watch.playback.countsAsMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -149,7 +150,9 @@ internal class AndroidListeningHistory(
         song: SongItem?,
         playTime: Long,
     ) {
-        if (song != null && enabled && !Settings.shared.pauseListenHistory && playTime >= Settings.shared.historyDuration * 1000L) {
+        // Watched videos have their own memory and must not shape the music statistics and recommendations.
+        if (song == null || !countsAsMusic(song)) return
+        if (enabled && !Settings.shared.pauseListenHistory && playTime >= Settings.shared.historyDuration * 1000L) {
             val previousWrite = pendingWrite
             pendingWrite =
                 writerScope.launch {

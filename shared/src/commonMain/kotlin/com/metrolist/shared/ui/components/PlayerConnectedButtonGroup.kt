@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.active
 import com.metrolist.shared.generated.resources.cast
+import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.lyrics
@@ -45,6 +46,7 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.mottube.watch.ui.LocalPlayerShowsWatchVideo
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -78,6 +80,7 @@ fun PlayerConnectedButtonGroup(
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
     val buttonWidth = playerGroupButtonWidth(touchTarget)
+    val showsWatchVideo = LocalPlayerShowsWatchVideo.current
 
     val actions =
         listOfNotNull(
@@ -106,8 +109,8 @@ fun PlayerConnectedButtonGroup(
             },
             onLyricsClick?.let {
                 PlayerControlAction(
-                    icon = MetrolistIcons.Default.Lyrics,
-                    contentDescription = stringResource(Res.string.lyrics),
+                    icon = if (showsWatchVideo) MetrolistIcons.Outlined.Info else MetrolistIcons.Default.Lyrics,
+                    contentDescription = stringResource(if (showsWatchVideo) Res.string.details else Res.string.lyrics),
                     onClick = it,
                     checked = isLyricsActive,
                 )

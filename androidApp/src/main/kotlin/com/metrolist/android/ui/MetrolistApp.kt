@@ -319,7 +319,6 @@ import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.DISMISSED_ANCHOR
 import com.metrolist.shared.ui.components.DynamicNotificationPill
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
-import com.metrolist.shared.ui.components.HomeTitle
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.PlaylistSaveFeedback
 import com.metrolist.shared.ui.components.PlaylistSnackbarHost
@@ -342,7 +341,6 @@ import com.metrolist.shared.ui.menu.settingsPage
 import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveHeightBreakpoint
-import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.DesktopContentMaxWidth
 import com.metrolist.shared.ui.navigation.LocalAlbumArtworkSource
 import com.metrolist.shared.ui.navigation.LocalContentObscured
@@ -381,6 +379,17 @@ import com.metrolist.shared.utils.parseYouTubeStartPositionMs
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import com.mottube.watch.AndroidWatchActions
+import com.mottube.watch.WatchChannelRoute
+import com.mottube.watch.WatchHomeRoute
+import com.mottube.watch.WatchPlaylistRoute
+import com.mottube.watch.WatchSearchRoute
+import com.mottube.watch.playback.isPlainYouTubeLink
+import com.mottube.watch.playback.isWatchVideo
+import com.mottube.watch.playback.openedFromYouTubeLink
+import com.mottube.watch.ui.LocalPlayerShowsWatchVideo
+import com.mottube.watch.ui.LocalWatchActions
+import com.mottube.watch.ui.WatchModeSwitch
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
@@ -508,7 +517,7 @@ fun MetrolistApp(
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         val startupPresentation = LocalStartupPresentation.current
-        SideEffect { startupPresentation?.homeRequired = currentRoute == Screen.Home }
+        SideEffect { startupPresentation?.homeRequired = currentRoute == Screen.Home && !Settings.shared.homeShowsWatch }
         val navigator = remember(navigationState) { Navigator(navigationState) }
         val homeScrollToTopEvents =
             remember {
@@ -746,6 +755,10 @@ fun MetrolistApp(
         val playerPlatform =
             remember(context, playerConnection, listenTogetherManager) {
                 AndroidPlayerPlatform(context.findActivity(), playerConnection, listenTogetherManager)
+            }
+        val watchActions =
+            remember(context, navigator, playerConnection) {
+                AndroidWatchActions(context, coroutineScope, navigator, playerConnection)
             }
         val playerViewModel: PlayerViewModel = koinInject()
         val downloadManager: SongDownloadManager = koinInject()
@@ -1027,6 +1040,8 @@ fun MetrolistApp(
             LocalPlayerConnection provides playerConnection,
             LocalPlayerSession provides playerConnection,
             LocalPlayerPlatform provides playerPlatform,
+            LocalWatchActions provides watchActions,
+            LocalPlayerShowsWatchVideo provides (currentSong?.isWatchVideo == true),
             LocalListenTogetherManager provides listenTogetherManager,
             LocalIsTv provides isAndroidTv,
             LocalUseDesktopUi provides useDesktopUi,
@@ -1181,6 +1196,13 @@ fun MetrolistApp(
                     val floatingActionsBottomInset = remember { derivedStateOf { calculateFloatingActionsBottomInset() } }
                     var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
                     var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
+                    SideEffect {
+                        watchActions.onOpenPlayer = { pendingOpenPlayer = true }
+                        watchActions.onLeavePlayer = {
+                            pendingOpenPlayer = false
+                            if (hasMedia) playerBottomSheetState.collapseSoft()
+                        }
+                    }
                     val miniPlayerFocusRequester = remember { FocusRequester() }
                     val youtubeMusicLabel = stringResource(Res.string.youtube_music)
                     val focusManager = LocalFocusManager.current
@@ -1389,14 +1411,21 @@ fun MetrolistApp(
                             }
 
                             is IncomingDestination.PlayVideo -> {
-                                val song =
+                                val resolved =
                                     incomingPlaybackSong?.await() ?: resolveIncomingPlaybackSong(
                                         videoId = destination.videoId,
                                         fallbackArtist = youtubeMusicLabel,
                                         loadMetadata = GlobalYouTubeRepository.instance::getSongMetadata,
                                         loadPlayerInformation = GlobalYouTubeRepository.instance::getSongPlayerInformation,
                                     )
-                                playerConnection.playSong(song, "", startPositionMs = destination.startPositionMs)
+                                val song = if (destination.asVideo) resolved.openedFromYouTubeLink() else resolved
+                                playerConnection.playSong(
+                                    song,
+                                    "",
+                                    startPositionMs = destination.startPositionMs,
+                                    startVideo = song.isWatchVideo,
+                                )
+                                if (song.isWatchVideo) pendingOpenPlayer = true
                             }
                         }
                         onIncomingIntentConsumed(intent)
@@ -1572,16 +1601,15 @@ fun MetrolistApp(
                                                 // Offline the update cannot be fetched anyway, and the account badge still shows it.
                                                 val showUpdateWarning =
                                                     hasPendingUpdate && displayedTopBarRoute == Screen.Home && !isOffline
-                                                // On phones the status text needs the space the app name would take.
-                                                val showAppName =
-                                                    adaptiveLayout.widthBreakpoint != AdaptiveWidthBreakpoint.COMPACT ||
-                                                        !(showUpdateWarning || (isOffline && useFloatingTopBar))
                                                 val topBarTitle: @Composable () -> Unit = {
                                                     AppTitleWithUpdateWarning(
                                                         title = {
                                                             when (displayedTopBarRoute) {
                                                                 Screen.Home -> {
-                                                                    HomeTitle(showName = showAppName)
+                                                                    WatchModeSwitch(
+                                                                        watching = Settings.shared.homeShowsWatch,
+                                                                        onChange = { Settings.shared.homeShowsWatch = it },
+                                                                    )
                                                                 }
 
                                                                 Screen.Library -> {
@@ -2062,8 +2090,12 @@ fun MetrolistApp(
                                     navigator.navigate(Screen.Album(albumId))
                                 },
                                 onNavigateToArtist = { artistId ->
-                                    playerBottomSheetState.collapseSoft()
-                                    navigator.navigate(Screen.Artist(artistId))
+                                    if (currentSong?.isWatchVideo == true) {
+                                        watchActions.openChannel(artistId)
+                                    } else {
+                                        playerBottomSheetState.collapseSoft()
+                                        navigator.navigate(Screen.Artist(artistId))
+                                    }
                                 },
                                 onNavigateToListenTogether = {
                                     playerBottomSheetState.collapseSoft()
@@ -2429,6 +2461,7 @@ sealed class IncomingDestination {
         val videoId: String,
         val playlistId: String?,
         val startPositionMs: Long = 0L,
+        val asVideo: Boolean = false,
     ) : IncomingDestination()
 }
 
@@ -2525,7 +2558,12 @@ private fun incomingUrlDestination(rawUri: String): IncomingDestination? {
     extractListenTogetherRoomCode(rawUri)?.let { return IncomingDestination.ListenTogether(it) }
     when (val parsed = parseYouTubeUrl(rawUri)) {
         is YouTubeUrlParser.ParsedUrl.Video -> {
-            return IncomingDestination.PlayVideo(parsed.id, null, parseYouTubeStartPositionMs(rawUri))
+            return IncomingDestination.PlayVideo(
+                parsed.id,
+                null,
+                parseYouTubeStartPositionMs(rawUri),
+                asVideo = isPlainYouTubeLink(rawUri),
+            )
         }
 
         is YouTubeUrlParser.ParsedUrl.Playlist -> {
@@ -2630,6 +2668,13 @@ fun getEntryProvider(
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider<NavKey> {
         entry<Screen.Home>(metadata = navTabMetadata) {
+            if (Settings.shared.homeShowsWatch) {
+                WatchHomeRoute(
+                    onSearch = { navigator.navigateToRoot(Screen.Search) },
+                    scrollToTopEvents = homeScrollToTopEvents,
+                )
+                return@entry
+            }
             HomeScreen(
                 floatingActionsBottomInset = floatingActionsBottomInset,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
@@ -2713,11 +2758,26 @@ fun getEntryProvider(
             )
         }
 
+        entry<Screen.WatchChannel>(metadata = navTabMetadata + detailViewModelMetadata) { channel ->
+            WatchChannelRoute(channel.id, onBack = { navigator.goBack() })
+        }
+
+        entry<Screen.WatchPlaylist>(metadata = navTabMetadata + detailViewModelMetadata) { playlist ->
+            WatchPlaylistRoute(playlist.id, onBack = { navigator.goBack() })
+        }
+
         entry<Screen.Search>(metadata = navTabMetadata) {
+            val musicQuery = pendingSearchQuery()
+            if (Settings.shared.homeShowsWatch && musicQuery == null) {
+                WatchSearchRoute(onResultsVisible = onSearchResultsVisible)
+                return@entry
+            }
+            // Only music pages and the assistant hand over a query, so the app goes on listening from here.
+            SideEffect { if (musicQuery != null) Settings.shared.homeShowsWatch = false }
             SearchScreen(
                 navigator = navigator,
                 floatingActionsBottomInset = floatingActionsBottomInset,
-                initialQuery = pendingSearchQuery(),
+                initialQuery = musicQuery,
                 onInitialQueryConsumed = onSearchQueryConsumed,
                 onSearchResultsVisible = onSearchResultsVisible,
             )

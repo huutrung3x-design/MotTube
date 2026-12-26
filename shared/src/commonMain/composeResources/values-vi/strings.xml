@@ -2676,4 +2676,33 @@
     <!-- Raw template tokens are not translated: the same text is inserted into the template. -->
     <!-- Support diagnostics stay in English so reports are readable across locales. -->
     <!-- Remote API (HTTP endpoints for scripts, with an optional MCP adapter for AI assistants) -->
+    <!-- Khoang Xem: video YouTube thường -->
+    <string name="watch_mode_watch">Xem</string>
+    <string name="watch_mode_listen">Nghe</string>
+    <string name="watch_search_hint">Tìm trên YouTube</string>
+    <string name="watch_filter_videos">Video</string>
+    <string name="watch_filter_channels">Kênh</string>
+    <string name="watch_filter_playlists">Danh sách</string>
+    <string name="watch_section_live">Trực tiếp</string>
+    <string name="watch_follow">Theo dõi</string>
+    <string name="watch_following">Đang theo dõi</string>
+    <string name="watch_shelf_continue">Xem dở</string>
+    <string name="watch_shelf_followed">Mới từ kênh bạn theo dõi</string>
+    <string name="watch_shelf_account">Gợi ý cho tài khoản của bạn</string>
+    <string name="watch_shelf_related">Liên quan đến video bạn đã xem</string>
+    <string name="watch_home_empty">Tìm một video hoặc theo dõi một kênh, trang này sẽ có nội dung.</string>
+    <string name="watch_find_videos">Tìm video</string>
+    <string name="watch_live_badge">TRỰC TIẾP</string>
+    <string name="watch_members_only">Dành cho hội viên</string>
+    <string name="watch_members_only_message">Video này chỉ dành cho hội viên trả phí của kênh nên không phát được ở đây.</string>
+    <string name="watch_remove_from_continue">Bỏ khỏi Xem dở</string>
+    <string name="watch_go_to_channel">Mở trang kênh</string>
+    <string name="watch_play_all">Phát tất cả</string>
+    <string name="watch_related">Video liên quan</string>
+    <string name="watch_chapters">Các phần</string>
+    <string name="watch_just_now">Vừa xong</string>
+    <string name="watch_minutes_ago">%1$s phút trước</string>
+    <string name="watch_hours_ago">%1$s giờ trước</string>
+    <string name="watch_days_ago">%1$s ngày trước</string>
+    <string name="watch_weeks_ago">%1$s tuần trước</string>
 </resources>

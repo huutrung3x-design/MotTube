@@ -32,6 +32,7 @@ import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.DefaultStreamResolver
 import com.metrolist.shared.youtube.playback.LocalAudioSource
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
+import com.mottube.watch.watchModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -149,5 +150,5 @@ fun appModule(beforeDatabaseOpen: () -> Unit) =
             )
         }
 
-        includes(viewModelsModule)
+        includes(viewModelsModule, watchModule)
     }

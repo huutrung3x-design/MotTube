@@ -35,6 +35,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.mottube.watch.playback.isWatchVideo
+import com.mottube.watch.playback.pictureWantedFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -310,6 +312,7 @@ internal class AndroidQueueTransitions(
             snapshotFlow {
                 listOf(
                     Settings.shared.videoViewerVisible,
+                    Settings.shared.watchPictureVisible,
                     Settings.shared.crossfadeEnabled,
                     Settings.shared.crossfadeGapless,
                 )
@@ -486,7 +489,7 @@ internal class AndroidQueueTransitions(
         val wantNextVideo =
             shouldRequestQueueVideo(
                 isVideoSong = nextSong.isVideoSong,
-                isVideoModeActive = Settings.shared.videoViewerVisible,
+                isVideoModeActive = Settings.shared.pictureWantedFor(nextSong),
                 isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
                 isPodcast = nextSong.isPodcast,
                 videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
@@ -555,7 +558,9 @@ internal class AndroidQueueTransitions(
         }
         if (resource == null) return false
         if (!isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong, wantNextVideo)) return true
-        if (playbackSong.isPodcast && episodeResumePosition(playbackSong, resource.durationSeconds?.times(1000L) ?: 0L) > 0L) {
+        if ((playbackSong.isPodcast || playbackSong.isWatchVideo) &&
+            episodeResumePosition(playbackSong, resource.durationSeconds?.times(1000L) ?: 0L) > 0L
+        ) {
             return true
         }
 
@@ -1114,7 +1119,7 @@ internal class AndroidQueueTransitions(
         return isQueuePlaybackModeCurrent(
             song = sourceSong,
             requestedWantVideo = attempt.wantVideo,
-            currentVideoViewerVisible = Settings.shared.videoViewerVisible,
+            currentVideoViewerVisible = Settings.shared.pictureWantedFor(sourceSong),
             videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
         )
     }
@@ -1148,7 +1153,7 @@ internal class AndroidQueueTransitions(
                 ?.id == nextSong.id &&
             shouldRequestQueueVideo(
                 isVideoSong = nextSong.isVideoSong,
-                isVideoModeActive = Settings.shared.videoViewerVisible,
+                isVideoModeActive = Settings.shared.pictureWantedFor(nextSong),
                 isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
                 isPodcast = nextSong.isPodcast,
                 videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,

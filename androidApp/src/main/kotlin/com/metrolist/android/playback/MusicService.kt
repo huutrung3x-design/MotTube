@@ -115,6 +115,8 @@ import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.discord.discordPlaybackTimestamps
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.menu_seek_backward
+import com.metrolist.shared.generated.resources.menu_seek_forward
 import com.metrolist.shared.generated.resources.playback_unable_to_play_queued_track
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.model.RadioQueueChip
@@ -184,6 +186,13 @@ import com.metrolist.shared.youtube.playback.matchingLiveState
 import com.metrolist.shared.youtube.playback.playbackErrorResource
 import com.metrolist.shared.youtube.playback.playbackSessionIdentityFingerprint
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
+import com.mottube.watch.playback.WatchRelatedQueue
+import com.mottube.watch.playback.countsAsMusic
+import com.mottube.watch.playback.isWatchVideo
+import com.mottube.watch.playback.pictureWantedFor
+import com.mottube.watch.playback.resumePositionMs
+import com.mottube.watch.playback.toWatchVideo
+import com.mottube.watch.store.WatchStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -406,6 +415,8 @@ class MusicService :
     private val tokenProvider: TokenProvider by inject()
     private val audioCacheManager: AudioCacheManager by inject()
     private val musicVideoResolver: MusicVideoResolver by inject()
+    private val watchQueue: WatchRelatedQueue by inject()
+    private val watchStore: WatchStore by inject()
     private val database: MusicDatabase by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
 
@@ -514,11 +525,30 @@ class MusicService :
         PodcastPlaybackProgress(
             writerScope = podcastWriterScope,
             save = { song, position, duration, metadata ->
-                PodcastLibrary.updatePlaybackPosition(database, song, position, duration, metadata)
+                if (song.isWatchVideo) {
+                    watchStore.saveProgress(song.toWatchVideo(), position, duration)
+                } else {
+                    PodcastLibrary.updatePlaybackPosition(database, song, position, duration, metadata)
+                }
             },
             onError = { Timber.e(it, "Failed to persist podcast progress") },
         )
     }
+
+    /** Podcast episodes and plain videos continue where they were stopped. */
+    private suspend fun resumePosition(
+        song: SongItem,
+        requestedPositionMs: Long? = null,
+        durationMs: Long = song.duration?.times(1000L) ?: 0L,
+    ): Long =
+        if (song.isWatchVideo) {
+            requestedPositionMs ?: watchStore.progress(song.id)?.let { saved ->
+                resumePositionMs(saved.positionMs, durationMs.takeIf { it > 0L } ?: saved.durationMs)
+            } ?: 0L
+        } else {
+            PodcastLibrary.resumePosition(database, song, requestedPositionMs, durationMs)
+        }
+
     private lateinit var listeningHistory: AndroidListeningHistory
     private val externalReportingEnabled: Boolean get() = listeningHistory.enabled
     lateinit var sleepTimerController: SleepTimerController
@@ -731,6 +761,7 @@ class MusicService :
                 onVideoSelected = { song -> videoMode.selectVideoForQueue(song) },
                 castState = { castManager.state.value },
                 onRemotePlay = { serviceScope.launch { castManager.play() } },
+                watchQueue = watchQueue,
             )
         transitions =
             AndroidQueueTransitions(
@@ -748,7 +779,7 @@ class MusicService :
                     fetchPlaybackResource(song, wantVideo, readSpanProbe).resource
                 },
                 episodeResumePosition = { song, duration ->
-                    withContext(Dispatchers.IO) { PodcastLibrary.resumePosition(database, song, durationMs = duration) }
+                    withContext(Dispatchers.IO) { resumePosition(song, durationMs = duration) }
                 },
                 onPreloadFailure = { resource, song, wantVideo, error ->
                     streamResolver.reportPlaybackFailure(
@@ -1691,6 +1722,8 @@ class MusicService :
         serviceScope.launch {
             (application as App).startup.await()
             val startRadioLabel = getString(SharedRes.string.sharedStartRadio)
+            val seekBackLabel = getString(SharedRes.string.menu_seek_backward)
+            val seekForwardLabel = getString(SharedRes.string.menu_seek_forward)
             combine(
                 player.currentSong,
                 SongLikeState.likedSongsFlow,
@@ -1704,7 +1737,21 @@ class MusicService :
             }.distinctUntilChanged()
                 .collect { (_, likeFirst) ->
                     val session = mediaSession ?: return@collect
-                    val buttons = createMediaButtonPreferences(likeFirst, createRadioButton(startRadioLabel), createAddToPlaylistButton())
+                    val buttons =
+                        createMediaButtonPreferences(
+                            likeFirst,
+                            createRadioButton(startRadioLabel),
+                            createAddToPlaylistButton(),
+                            firstButtons =
+                                if (player.currentSong.value?.isWatchVideo == true) {
+                                    listOf(
+                                        createSeekButton(forward = false, seekBackLabel),
+                                        createSeekButton(forward = true, seekForwardLabel),
+                                    )
+                                } else {
+                                    emptyList()
+                                },
+                        )
                     if (likeFirst) {
                         session.setMediaButtonPreferences(buttons)
                     } else {
@@ -1733,7 +1780,7 @@ class MusicService :
         serviceScope.launch {
             player.currentSong.collectLatest { song ->
                 updatePodcastProgress()
-                if (song?.isPodcast != true) return@collectLatest
+                if (song?.isPodcast != true && song?.isWatchVideo != true) return@collectLatest
                 merge(
                     player.currentPosition.map { Unit },
                     player.isPlaying.map { Unit },
@@ -1771,7 +1818,7 @@ class MusicService :
                 player.fadingOutSongId.value
                     ?.takeIf { it != song?.id || newPlayback }
                     ?.let { id -> player.fadingOutPlayedSampler(id)?.let { scrobbleManager.detachFadingOutSession(id, it) } }
-                scrobbleManager.onPlayerStateChanged(playing, song, newPlayback)
+                scrobbleManager.onPlayerStateChanged(playing, song?.takeIf(::countsAsMusic), newPlayback)
             }
         }
         serviceScope.launch {
@@ -1848,7 +1895,7 @@ class MusicService :
                         streamResolver.resolveRemote(
                             song.id,
                             song
-                                .toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible)
+                                .toAndroidContentHints(wantVideo = Settings.shared.pictureWantedFor(song))
                                 .copy(playbackClientOverrideId = null),
                             playbackAudioQuality(),
                             song,
@@ -1971,7 +2018,7 @@ class MusicService :
                     withContext(Dispatchers.IO) {
                         streamResolver.reportPlaybackSuccess(
                             profileId = resource.profileId,
-                            hints = song.toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible),
+                            hints = song.toAndroidContentHints(wantVideo = Settings.shared.pictureWantedFor(song)),
                         )
                     }
                 }
@@ -2142,7 +2189,7 @@ class MusicService :
         }
 
         var failedResource = player.currentPlaybackResource.value
-        var hints = song.toAndroidContentHints(wantVideo = failedResource?.hasVideo ?: Settings.shared.videoViewerVisible)
+        var hints = song.toAndroidContentHints(wantVideo = failedResource?.hasVideo ?: Settings.shared.pictureWantedFor(song))
         var lastFailure = failure.cause ?: IllegalStateException(failure.message)
         var lastHttpStatusCode =
             failure.httpStatusCode ?: lastFailure.findMedia3HttpStatusCode() ?: lastFailure.findPlaybackHttpStatusCode()
@@ -2456,20 +2503,19 @@ class MusicService :
                             isQueuePlaybackModeCurrent(
                                 song = request.song,
                                 requestedWantVideo = expectedWantVideo,
-                                currentVideoViewerVisible = Settings.shared.videoViewerVisible,
+                                currentVideoViewerVisible = Settings.shared.pictureWantedFor(request.song),
                                 videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                             )
                     )
             }
-        if (request.song.isPodcast) finalPodcastWrite?.join()
+        if (request.song.isPodcast || request.song.isWatchVideo) finalPodcastWrite?.join()
         podcastProgress.flush()?.join()
         if (stagedShouldCommit == null && !isCurrentRequest()) return false
         val requestedPosition =
             if (stagedShouldCommit == null) queueCoordinator.takeRestorePosition(request.positionMs) else request.positionMs
         val targetPosition =
             withContext(Dispatchers.IO) {
-                PodcastLibrary.resumePosition(
-                    database,
+                resumePosition(
                     request.song,
                     requestedPosition.takeIf {
                         it > 0L || AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.isActive
@@ -2555,7 +2601,7 @@ class MusicService :
         val wantVideo =
             shouldRequestQueueVideo(
                 isVideoSong = request.song.isVideoSong,
-                isVideoModeActive = Settings.shared.videoViewerVisible,
+                isVideoModeActive = Settings.shared.pictureWantedFor(request.song),
                 videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                 isLocal = request.song.isLocal || request.song.id.startsWith("local_"),
                 isPodcast = request.song.isPodcast,
@@ -2568,7 +2614,7 @@ class MusicService :
                 request.song.toPlaybackLogDetails() +
                     mapOf(
                         "wantVideo" to wantVideo.toString(),
-                        "videoViewerVisible" to Settings.shared.videoViewerVisible.toString(),
+                        "videoViewerVisible" to Settings.shared.pictureWantedFor(request.song).toString(),
                         "queueRequestId" to request.requestId.toString(),
                         "playbackPositionMs" to targetPosition.toString(),
                     ),
@@ -2737,11 +2783,10 @@ class MusicService :
             errorReason = result.errorReason
             playbackFailure = result.failure
             var resource = result.resource ?: return false
-            if (playbackSong.isPodcast && playbackSong.duration == null) {
+            if ((playbackSong.isPodcast || playbackSong.isWatchVideo) && playbackSong.duration == null) {
                 playbackPosition =
                     withContext(Dispatchers.IO) {
-                        PodcastLibrary.resumePosition(
-                            database,
+                        resumePosition(
                             playbackSong,
                             requestedPosition.takeIf { it > 0L || AndroidListenTogetherManager.isGuestPlaybackLocked || sync.isActive },
                             durationMs = resource.durationSeconds?.times(1000L) ?: 0L,
@@ -3038,7 +3083,7 @@ class MusicService :
                     isQueuePlaybackModeCurrent(
                         song = request.song,
                         requestedWantVideo = expectedWantVideo,
-                        currentVideoViewerVisible = Settings.shared.videoViewerVisible,
+                        currentVideoViewerVisible = Settings.shared.pictureWantedFor(request.song),
                         videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                     )
             )
@@ -3046,10 +3091,13 @@ class MusicService :
     private fun createMediaButtonPreferences(
         likeFirst: Boolean,
         vararg extraButtons: CommandButton,
+        // The system shows only the first few buttons, so the ones that matter most for this item lead.
+        firstButtons: List<CommandButton> = emptyList(),
     ): ImmutableList<CommandButton> {
         val likeButton = createLikeButton(likeFirst)
         return ImmutableList.copyOf(
             buildList {
+                addAll(firstButtons)
                 add(likeButton)
                 if (likeFirst && likeButton.isEnabled && media3Player?.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS) == true) {
                     add(
@@ -3068,6 +3116,18 @@ class MusicService :
             },
         )
     }
+
+    private fun createSeekButton(
+        forward: Boolean,
+        label: String,
+    ): CommandButton =
+        CommandButton
+            .Builder(if (forward) CommandButton.ICON_SKIP_FORWARD else CommandButton.ICON_SKIP_BACK)
+            .setDisplayName(label)
+            .setSessionCommand(if (forward) MediaSessionConstants.CommandSeekForward else MediaSessionConstants.CommandSeekBack)
+            .setSlots(if (forward) CommandButton.SLOT_FORWARD_SECONDARY else CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
+            .setEnabled(true)
+            .build()
 
     private fun createLikeButton(likeFirst: Boolean): CommandButton {
         val song = player.currentSong.value
@@ -4174,6 +4234,8 @@ class MusicService :
                     commands.add(MediaSessionConstants.CommandToggleShuffle)
                     commands.add(MediaSessionConstants.CommandToggleRepeat)
                     commands.add(MediaSessionConstants.CommandToggleStartRadio)
+                    commands.add(MediaSessionConstants.CommandSeekBack)
+                    commands.add(MediaSessionConstants.CommandSeekForward)
                     MediaArtworkProvider.controllerPackages += controller.packageName
                 }
                 return MediaSession.ConnectionResult.accept(
@@ -4194,6 +4256,8 @@ class MusicService :
                     .add(MediaSessionConstants.CommandToggleStartRadio)
                     .add(MediaSessionConstants.CommandAddToQueue)
                     .add(MediaSessionConstants.CommandAddToTargetPlaylist)
+                    .add(MediaSessionConstants.CommandSeekBack)
+                    .add(MediaSessionConstants.CommandSeekForward)
                     .build()
             MediaArtworkProvider.controllerPackages += controller.packageName
             return MediaSession.ConnectionResult.accept(
@@ -4327,6 +4391,17 @@ class MusicService :
                         return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
                     }
                     media3Player?.shuffleModeEnabled = !player.isShuffleEnabled
+                }
+
+                MediaSessionConstants.ACTION_SEEK_BACK, MediaSessionConstants.ACTION_SEEK_FORWARD -> {
+                    if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
+                        return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+                    }
+                    if (customCommand.customAction == MediaSessionConstants.ACTION_SEEK_FORWARD) {
+                        media3Player?.seekForward()
+                    } else {
+                        media3Player?.seekBack()
+                    }
                 }
 
                 MediaSessionConstants.ACTION_TOGGLE_START_RADIO -> {

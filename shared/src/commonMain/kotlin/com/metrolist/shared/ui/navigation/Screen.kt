@@ -122,6 +122,16 @@ sealed class Screen : NavKey {
     ) : Screen()
 
     @Serializable
+    data class WatchChannel(
+        val id: String,
+    ) : Screen()
+
+    @Serializable
+    data class WatchPlaylist(
+        val id: String,
+    ) : Screen()
+
+    @Serializable
     data object Integrations : Screen()
 
     @Serializable

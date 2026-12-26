@@ -130,6 +130,9 @@ import com.metrolist.shared.ui.tv.tvFloatingButton
 import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.parseYouTubeStartPositionMs
 import com.metrolist.shared.utils.parseYouTubeUrl
+import com.mottube.watch.playback.isPlainYouTubeLink
+import com.mottube.watch.playback.isWatchVideo
+import com.mottube.watch.playback.openedFromYouTubeLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -293,14 +296,20 @@ fun SearchScreen(
 
             is YouTubeUrlParser.ParsedUrl.Video -> {
                 scope.launch {
-                    val song =
+                    val resolved =
                         resolveIncomingPlaybackSong(
                             videoId = parsed.id,
                             fallbackArtist = youtubeMusicLabel,
                             loadMetadata = GlobalYouTubeRepository.instance::getSongMetadata,
                             loadPlayerInformation = GlobalYouTubeRepository.instance::getSongPlayerInformation,
                         )
-                    playerConnection?.playSong(song, "", startPositionMs = parseYouTubeStartPositionMs(text))
+                    val song = if (isPlainYouTubeLink(text)) resolved.openedFromYouTubeLink() else resolved
+                    playerConnection?.playSong(
+                        song,
+                        "",
+                        startPositionMs = parseYouTubeStartPositionMs(text),
+                        startVideo = song.isWatchVideo,
+                    )
                 }
                 searchViewModel.shared.resetSearch()
                 true

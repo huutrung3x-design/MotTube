@@ -6211,4 +6211,37 @@
     <string name="remote_api_revoke">Revoke</string>
     <!-- Translators: %1$s is the name of a client. -->
     <string name="remote_api_revoke_message">%1$s is disconnected and can no longer connect. This cannot be undone.</string>
+    <!-- Watch side: plain YouTube videos -->
+    <string name="watch_mode_watch">Watch</string>
+    <string name="watch_mode_listen">Listen</string>
+    <string name="watch_search_hint">Search YouTube</string>
+    <string name="watch_filter_videos">Videos</string>
+    <string name="watch_filter_channels">Channels</string>
+    <string name="watch_filter_playlists">Playlists</string>
+    <string name="watch_section_live">Live</string>
+    <string name="watch_follow">Follow</string>
+    <string name="watch_following">Following</string>
+    <string name="watch_shelf_continue">Continue watching</string>
+    <string name="watch_shelf_followed">New from channels you follow</string>
+    <string name="watch_shelf_account">Recommended for your account</string>
+    <string name="watch_shelf_related">Related to what you watched</string>
+    <string name="watch_home_empty">Search for a video or follow a channel, and this page fills up.</string>
+    <string name="watch_find_videos">Find videos</string>
+    <string name="watch_live_badge">LIVE</string>
+    <string name="watch_members_only">Members only</string>
+    <string name="watch_members_only_message">This video is only for paying members of the channel, so it cannot be played here.</string>
+    <string name="watch_remove_from_continue">Remove from Continue watching</string>
+    <string name="watch_go_to_channel">Go to channel</string>
+    <string name="watch_play_all">Play all</string>
+    <string name="watch_related">Related videos</string>
+    <string name="watch_chapters">Chapters</string>
+    <string name="watch_just_now">Just now</string>
+    <!-- Translators: %1$s is a number. -->
+    <string name="watch_minutes_ago">%1$s min ago</string>
+    <!-- Translators: %1$s is a number. -->
+    <string name="watch_hours_ago">%1$s h ago</string>
+    <!-- Translators: %1$s is a number. -->
+    <string name="watch_days_ago">%1$s d ago</string>
+    <!-- Translators: %1$s is a number. -->
+    <string name="watch_weeks_ago">%1$s wk ago</string>
 </resources>

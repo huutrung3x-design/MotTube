@@ -274,7 +274,7 @@ class MainActivity : ComponentActivity() {
                     )
                 prefetchIncomingAudio(
                     song = song,
-                    wantVideo = Settings.shared.videoViewerVisible,
+                    wantVideo = destination.asVideo || Settings.shared.videoViewerVisible,
                     canPlayLocally =
                         PlaybackNetworkStateStore.current.connected &&
                             !AndroidListenTogetherManager.isGuestPlaybackLocked && !AndroidDeviceConnect.manager.remote.isActive,

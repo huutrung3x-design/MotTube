@@ -36,6 +36,8 @@ import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
+import com.mottube.watch.playback.pictureWantedFor
+import com.mottube.watch.playback.rememberPicture
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -201,6 +203,7 @@ internal class AndroidVideoModeController(
     }
 
     fun onSongChanged(song: SongItem?) {
+        if (song != null) _isVideoViewerVisible.value = Settings.shared.pictureWantedFor(song)
         if ((_isVideoModeActive.value || _isVideoModeResolving.value) && song?.id != videoModeSongId) clearVideoMode()
     }
 
@@ -211,14 +214,14 @@ internal class AndroidVideoModeController(
             return
         }
         clearVideoMode()
-        setVideoViewerVisible(true)
+        setVideoViewerVisible(song, true)
     }
 
     fun onPreloadedPlaybackCommitted(
         song: SongItem,
         resource: PlaybackResource,
     ) {
-        val hasVideo = shouldActivateQueueVideoMode(_isVideoViewerVisible.value, resource.hasVideo)
+        val hasVideo = shouldActivateQueueVideoMode(Settings.shared.pictureWantedFor(song), resource.hasVideo)
         onQueuePlaybackStarted(song, hasVideo, resource)
     }
 
@@ -235,6 +238,7 @@ internal class AndroidVideoModeController(
             videoModeOriginalAudioSong = null
             videoModePositionMap = null
         }
+        _isVideoViewerVisible.value = Settings.shared.pictureWantedFor(song)
         _isVideoModeActive.value = hasVideo
         videoModeSongId = song.id.takeIf { hasVideo }
     }
@@ -260,7 +264,7 @@ internal class AndroidVideoModeController(
         } else if (!wantVideo && _isVideoModeActive.value) {
             requestVideoMode(wantVideo = false)
         } else {
-            setVideoViewerVisible(wantVideo)
+            setVideoViewerVisible(player.currentSong.value, wantVideo)
         }
     }
 
@@ -623,7 +627,7 @@ internal class AndroidVideoModeController(
                             else -> null
                         }
                     _isVideoModeActive.value = wantVideo
-                    setVideoViewerVisible(wantVideo)
+                    setVideoViewerVisible(playbackSong, wantVideo)
                     val pendingMetadata = metadataDeferred
                     if (pendingMetadata != null && !handedOffMetadataDeferred) {
                         handedOffMetadataDeferred = true
@@ -747,12 +751,15 @@ internal class AndroidVideoModeController(
         _isVideoModeActive.value = false
         _isVideoModeResolving.value = false
         if (resetViewerPreference) {
-            setVideoViewerVisible(false)
+            setVideoViewerVisible(player.currentSong.value, false)
         }
     }
 
-    private fun setVideoViewerVisible(visible: Boolean) {
-        Settings.shared.videoViewerVisible = visible
+    private fun setVideoViewerVisible(
+        song: SongItem?,
+        visible: Boolean,
+    ) {
+        Settings.shared.rememberPicture(song, visible)
         _isVideoViewerVisible.value = visible
     }
 

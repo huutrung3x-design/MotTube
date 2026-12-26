@@ -118,6 +118,7 @@ import com.metrolist.shared.youtube.playback.sabrAudioPlaybackChunks
 import com.metrolist.shared.youtube.playback.sabrVideoPlaybackChunks
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import com.metrolist.shared.youtube.playback.withClientPlaybackNonce
+import com.mottube.watch.playback.pictureWantedFor
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -868,7 +869,7 @@ class ExoPlaybackPlayer(
     override val canFadeOutAfterPromotion: Boolean
         get() =
             nextPlaylistIndex == C.INDEX_UNSET &&
-                !Settings.shared.videoViewerVisible &&
+                !Settings.shared.pictureWantedFor(currentSong.value) &&
                 activeVideoSource == null && activeVideoSurface == null &&
                 nextVideoSource == null && nextResource?.hasVideo != true
     override val bufferedPosition: StateFlow<Long> = _bufferedPosition.asStateFlow()

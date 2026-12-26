@@ -6,6 +6,10 @@ MotTube là bản đổi tên của [Metrolist](https://github.com/MetrolistGrou
 
 ## Khác bản gốc
 
+- Trang chủ có nút chuyển **Xem** và **Nghe**. Phần Xem tìm được mọi video YouTube, có trang kênh, trang danh sách phát, video xem dở và video mới của kênh bạn theo dõi.
+- Kênh theo dõi và vị trí xem dở lưu trên máy, không cần tài khoản Google. Chúng chưa nằm trong file sao lưu của app.
+- Video thường không tính vào lịch sử nghe nhạc. Trên màn hình khoá có thêm nút tua lùi và tua tới.
+- Vuốt app khỏi danh sách gần đây thì vẫn phát tiếp. Đổi lại được trong phần cài đặt phát nhạc.
 - Tên, biểu tượng và mã ứng dụng `com.mottube.app` (bản debug là `com.mottube.app.debug`).
 - Tắt phần tự cập nhật, vì nó sẽ mời cài gói của Metrolist.
 - Bỏ Gradle Build Scan và các workflow của dự án gốc.

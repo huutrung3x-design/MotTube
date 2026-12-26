@@ -81,9 +81,15 @@ import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.viewmodels.LyricsUiState
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.mottube.watch.WatchDetailsViewModel
+import com.mottube.watch.playback.isWatchVideo
+import com.mottube.watch.ui.LocalWatchActions
+import com.mottube.watch.ui.WatchDetailsSheet
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 import com.metrolist.android.ui.components.AnimatedCoverVideo as AndroidAnimatedCoverVideo
 import com.metrolist.android.ui.menu.PlayerMenu as AndroidPlayerMenu
 import com.metrolist.android.ui.menu.SongDetailsSheet as AndroidSongDetailsSheet
@@ -317,6 +323,19 @@ class AndroidPlayerPlatform(
     ) {
         val uiState by viewModel.uiState.collectAsState()
         val detailSong by playerConnection.currentSong.collectAsState()
+        val watchVideo = detailSong?.takeIf(SongItem::isWatchVideo)
+        val watchActions = LocalWatchActions.current
+        if (watchVideo != null && watchActions != null) {
+            val details = koinViewModel<WatchDetailsViewModel>(key = "watch:${watchVideo.id}") { parametersOf(watchVideo.id) }
+            WatchDetailsSheet(
+                title = watchVideo.title,
+                state = details.state,
+                actions = watchActions,
+                onSeek = playerConnection::seekTo,
+                onDismiss = onDismiss,
+            )
+            return
+        }
         val volume by playerConnection.volume.collectAsState()
         AndroidSongDetailsSheet(
             song = detailSong?.let { it.copy(thumbnail = uiState.currentSong?.displayThumbnail ?: it.thumbnail) },
